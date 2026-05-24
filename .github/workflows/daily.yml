@@ -1,0 +1,24 @@
+name: NVDA Daily Discord Update
+
+on:
+  schedule:
+    - cron: '0 14 * * 1-5'  # 10 AM ET, weekdays only
+  workflow_dispatch:
+
+jobs:
+  post-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Post NVDA update to Discord
+        run: python main.py
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
