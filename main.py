@@ -6,6 +6,7 @@ from datetime import datetime
 TICKERS = [
     ("NVDA", "NVIDIA Corporation"),
     ("CVS", "CVS Health Corporation"),
+    ("MOH", "Molina Healthcare"),
 ]
 
 
