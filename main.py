@@ -3,10 +3,14 @@ import requests
 import yfinance as yf
 from datetime import datetime
 
+TICKERS = [
+    ("NVDA", "NVIDIA Corporation"),
+    ("CVS", "CVS Health Corporation"),
+]
 
-def get_nvda_data():
-    ticker = yf.Ticker("NVDA")
-    info = ticker.info
+
+def get_stock_data(symbol: str) -> dict:
+    info = yf.Ticker(symbol).info
 
     price = info.get("currentPrice") or info.get("regularMarketPrice")
     prev_close = info.get("previousClose") or info.get("regularMarketPreviousClose")
@@ -28,7 +32,7 @@ def get_nvda_data():
     }
 
 
-def format_market_cap(n):
+def format_market_cap(n: int) -> str:
     if n >= 1_000_000_000_000:
         return f"${n / 1_000_000_000_000:.2f}T"
     if n >= 1_000_000_000:
@@ -36,39 +40,44 @@ def format_market_cap(n):
     return f"${n / 1_000_000:.2f}M"
 
 
-def post_to_discord(data):
-    webhook_url = os.environ["DISCORD_WEBHOOK_URL"]
-
+def build_embed(symbol: str, name: str, data: dict) -> dict:
     is_up = data["change"] >= 0
-    color = 0x00C851 if is_up else 0xFF4444
     arrow = "▲" if is_up else "▼"
     today = datetime.now().strftime("%B %d, %Y")
 
-    embed = {
-        "title": "NVDA Daily Update",
+    return {
+        "title": f"{symbol} Daily Update",
         "description": (
             f"**${data['price']:.2f}** {arrow} "
             f"{data['change']:+.2f} ({data['change_pct']:+.2f}%)"
         ),
-        "color": color,
+        "color": 0x00C851 if is_up else 0xFF4444,
         "fields": [
-            {"name": "Open",        "value": f"${data['open']:.2f}",              "inline": True},
-            {"name": "High",        "value": f"${data['high']:.2f}",              "inline": True},
-            {"name": "Low",         "value": f"${data['low']:.2f}",               "inline": True},
-            {"name": "Volume",      "value": f"{data['volume']:,}",               "inline": True},
-            {"name": "Avg Volume",  "value": f"{data['avg_volume']:,}",           "inline": True},
-            {"name": "Market Cap",  "value": format_market_cap(data['market_cap']), "inline": True},
-            {"name": "52W High",    "value": f"${data['week_52_high']:.2f}",      "inline": True},
-            {"name": "52W Low",     "value": f"${data['week_52_low']:.2f}",       "inline": True},
+            {"name": "Open",       "value": f"${data['open']:.2f}",                "inline": True},
+            {"name": "High",       "value": f"${data['high']:.2f}",                "inline": True},
+            {"name": "Low",        "value": f"${data['low']:.2f}",                 "inline": True},
+            {"name": "Volume",     "value": f"{data['volume']:,}",                 "inline": True},
+            {"name": "Avg Volume", "value": f"{data['avg_volume']:,}",             "inline": True},
+            {"name": "Market Cap", "value": format_market_cap(data['market_cap']), "inline": True},
+            {"name": "52W High",   "value": f"${data['week_52_high']:.2f}",        "inline": True},
+            {"name": "52W Low",    "value": f"${data['week_52_low']:.2f}",         "inline": True},
         ],
-        "footer": {"text": f"NVIDIA Corporation • {today}"},
+        "footer": {"text": f"{name} • {today}"},
     }
 
-    response = requests.post(webhook_url, json={"embeds": [embed]})
+
+def post_to_discord(embeds: list) -> None:
+    webhook_url = os.environ["DISCORD_WEBHOOK_URL"]
+    response = requests.post(webhook_url, json={"embeds": embeds})
     response.raise_for_status()
-    print(f"Posted: NVDA ${data['price']:.2f} ({data['change_pct']:+.2f}%)")
 
 
 if __name__ == "__main__":
-    data = get_nvda_data()
-    post_to_discord(data)
+    embeds = []
+    for symbol, name in TICKERS:
+        data = get_stock_data(symbol)
+        embeds.append(build_embed(symbol, name, data))
+        print(f"Fetched: {symbol} ${data['price']:.2f} ({data['change_pct']:+.2f}%)")
+
+    post_to_discord(embeds)
+    print("Posted to Discord.")
